@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Padronização Online - Com Aprendizado</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); min-height: 100vh; padding: 20px; transition: background 0.5s ease; }
+        body.theme-norte { background: linear-gradient(135deg, #2d3436 0%, #1e272e 100%); }
+        body.theme-rkn { background: linear-gradient(135deg, #0f3460 0%, #16213e 100%); }
+        .container { max-width: 900px; margin: 0 auto; background: #1e1e1e; border-radius: 15px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); padding: 40px; border: 1px solid #333; }
+        h1 { color: #e0e0e0; text-align: center; margin-bottom: 10px; font-size: 2em; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 30px; font-size: 1.1em; }
+        .badge { display: inline-block; background: linear-gradient(135deg, #555 0%, #444 100%); color: white; padding: 5px 15px; border-radius: 20px; font-size: 0.85em; font-weight: bold; }
+        .connection-status { text-align: center; margin: 20px 0; padding: 10px; border-radius: 8px; font-size: 0.9em; font-weight: 500; }
+        .connection-status.connected { background: #1e3a1e; color: #4caf50; border: 1px solid #2e7d32; }
+        .connection-status.disconnected { background: #3a1e1e; color: #ff5252; border: 1px solid #7d2e2e; }
+        .connection-status.checking { background: #3a3a1e; color: #ffc107; border: 1px solid #7d7d2e; }
+        .base-selector { text-align: center; margin: 30px 0; }
+        .base-selector label { color: #e0e0e0; font-weight: bold; margin-right: 15px; font-size: 1.1em; }
+        .base-selector select { padding: 10px 20px; border: 2px solid #555; border-radius: 8px; font-size: 1em; cursor: pointer; background: #252525; color: #e0e0e0; }
+        .theme-norte .base-selector select { border-color: #636e72; background: #2d3436; }
+        .theme-rkn .base-selector select { border-color: #3498db; background: #1a3a52; }
+        .upload-section { border: 3px dashed #555; border-radius: 10px; padding: 40px; text-align: center; margin: 30px 0; background: #252525; color: #e0e0e0; transition: all 0.3s; }
+        .theme-norte .upload-section { border-color: #636e72; background: #2d3436; }
+        .theme-rkn .upload-section { border-color: #3498db; background: #1a3a52; }
+        .upload-section:hover { border-color: #777; background: #2a2a2a; }
+        .theme-norte .upload-section:hover { border-color: #b2bec3; background: #34495e; }
+        .theme-rkn .upload-section:hover { border-color: #3498db; background: #2c5f8d; }
+        .upload-section.dragover { background: #333; border-color: #999; transform: scale(1.02); }
+        .theme-norte .upload-section.dragover { background: #34495e; border-color: #dfe6e9; }
+        .theme-rkn .upload-section.dragover { background: #2c5f8d; border-color: #5dade2; }
+        .btn { padding: 12px 30px; border: none; border-radius: 50px; font-size: 1em; font-weight: bold; cursor: pointer; margin: 5px; transition: all 0.3s; box-shadow: 0 4px 15px rgba(0,0,0,0.4); }
+        .btn-primary { background: linear-gradient(135deg, #666 0%, #555 100%); color: white; }
+        .theme-norte .btn-primary { background: linear-gradient(135deg, #636e72 0%, #2d3436 100%); }
+        .theme-rkn .btn-primary { background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255, 255, 255, 0.2); }
+        .btn-success { background: linear-gradient(135deg, #27ae60 0%, #229954 100%); color: white; }
+        .btn-success:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(39, 174, 96, 0.4); }
+        .btn-secondary { background: linear-gradient(135deg, #7f8c8d 0%, #6c7a7b 100%); color: white; }
+        .btn-secondary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(127, 140, 141, 0.4); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-top: 30px; }
+        .stat-card { background: linear-gradient(135deg, #555 0%, #444 100%); padding: 20px; border-radius: 10px; color: #e0e0e0; text-align: center; border: 1px solid #666; }
+        .theme-norte .stat-card { background: linear-gradient(135deg, #636e72 0%, #2d3436 100%); }
+        .theme-rkn .stat-card { background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); }
+        .stat-card h3 { font-size: 2em; margin-bottom: 10px; }
+        .log-section { margin-top: 30px; background: #252525; border-radius: 10px; padding: 20px; max-height: 400px; overflow-y: auto; border: 1px solid #333; }
+        .log-entry { padding: 8px 12px; margin-bottom: 5px; border-radius: 5px; font-size: 0.9em; }
+        .log-info { background: #1e3a3a; color: #4dd0e1; }
+        .log-success { background: #1e3a1e; color: #4caf50; }
+        .log-warning { background: #3a3a1e; color: #ffc107; }
+        .log-error { background: #3a1e1e; color: #ff5252; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1000; overflow-y: auto; padding: 20px; }
+        .modal-content { background: #1e1e1e; margin: 30px auto; padding: 0; border-radius: 15px; max-width: 900px; max-height: 90vh; overflow: hidden; border: 2px solid #444; box-shadow: 0 25px 80px rgba(0,0,0,0.7); }
+        .modal-header { padding: 25px 30px; background: linear-gradient(135deg, #2a2a2a 0%, #1e1e1e 100%); border-bottom: 2px solid #444; }
+        .theme-norte .modal-header { background: linear-gradient(135deg, #2d3436 0%, #1e272e 100%); border-bottom-color: #636e72; }
+        .theme-rkn .modal-header { background: linear-gradient(135deg, #0f3460 0%, #16213e 100%); border-bottom-color: #3498db; }
+        .modal-header h2 { color: #e0e0e0; font-size: 1.5em; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
+        .modal-header p { color: #999; font-size: 0.95em; margin: 0; }
+        .modal-body { padding: 25px 30px; max-height: calc(90vh - 200px); overflow-y: auto; }
+        .modal-body::-webkit-scrollbar { width: 8px; }
+        .modal-body::-webkit-scrollbar-track { background: #1a1a1a; border-radius: 4px; }
+        .modal-body::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+        .modal-body::-webkit-scrollbar-thumb:hover { background: #555; }
+        .inconsistency-item { background: #252525; padding: 20px; margin-bottom: 15px; border-radius: 10px; border-left: 5px solid #555; transition: all 0.3s; position: relative; }
+        .inconsistency-item:hover { background: #2a2a2a; transform: translateX(5px); box-shadow: 0 5px 20px rgba(0,0,0,0.3); }
+        .theme-norte .inconsistency-item { border-left-color: #636e72; }
+        .theme-rkn .inconsistency-item { border-left-color: #3498db; }
+        .name-display { font-weight: bold; color: #e0e0e0; margin-bottom: 12px; font-size: 1.2em; display: flex; align-items: center; gap: 10px; }
+        .peito-badge { background: #444; color: #e0e0e0; padding: 4px 12px; border-radius: 15px; font-size: 0.85em; font-weight: normal; }
+        .theme-norte .peito-badge { background: #636e72; }
+        .theme-rkn .peito-badge { background: #3498db; }
+        .sex-info { display: flex; align-items: center; gap: 15px; margin-bottom: 15px; padding: 12px; background: #1a1a1a; border-radius: 8px; }
+        .sex-info-item { display: flex; align-items: center; gap: 8px; }
+        .sex-info-label { color: #999; font-size: 0.9em; }
+        .sex-info-value { color: #e0e0e0; font-weight: bold; padding: 4px 10px; border-radius: 5px; }
+        .sex-info-value.male { background: #2c3e50; color: #3498db; }
+        .sex-info-value.female { background: #4a2e3e; color: #e91e63; }
+        .sex-info-arrow { color: #ffc107; font-size: 1.2em; }
+        .sex-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
+        .sex-btn { padding: 15px; border: 2px solid #444; border-radius: 10px; background: #2a2a2a; color: #e0e0e0; cursor: pointer; font-weight: bold; font-size: 1.05em; transition: all 0.3s; text-align: center; position: relative; overflow: hidden; }
+        .sex-btn::before { content: ''; position: absolute; top: 50%; left: 50%; width: 0; height: 0; border-radius: 50%; background: rgba(255,255,255,0.1); transition: width 0.6s, height 0.6s, top 0.6s, left 0.6s; }
+        .sex-btn:hover::before { width: 300px; height: 300px; top: -150px; left: -150px; }
+        .sex-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(255,255,255,0.1); border-color: #666; }
+        .sex-btn.selected-M { background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); color: white; border-color: #2980b9; box-shadow: 0 8px 25px rgba(52, 152, 219, 0.4); }
+        .sex-btn.selected-F { background: linear-gradient(135deg, #e91e63 0%, #c2185b 100%); color: white; border-color: #c2185b; box-shadow: 0 8px 25px rgba(233, 30, 99, 0.4); }
+        .sex-btn.selected-M:hover, .sex-btn.selected-F:hover { transform: translateY(-3px); }
+        .modal-footer { padding: 20px 30px; background: #1a1a1a; border-top: 2px solid #444; display: flex; justify-content: flex-end; gap: 15px; }
+        .theme-norte .modal-footer { background: #1e272e; border-top-color: #636e72; }
+        .theme-rkn .modal-footer { background: #0a1929; border-top-color: #3498db; }
+        .learning-badge { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 3px 10px; border-radius: 12px; font-size: 0.75em; margin-left: 5px; }
+        .file-info { background: #1e3a1e; padding: 15px; border-radius: 8px; margin-top: 15px; color: #4caf50; border: 1px solid #2e7d32; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div style="text-align: center; margin-bottom: 30px;">
+            <h1>🚀 Sistema de Padronização Online</h1>
+            <span class="badge">Com Aprendizado Contínuo</span>
+        </div>
+
+        <div id="connectionStatus" class="connection-status checking">⏳ Verificando conexão...</div>
+
+        <div class="base-selector">
+            <label for="baseType"><b>Tipo de Base:</b></label>
+            <select id="baseType">
+                <option value="norte">Base Norte</option>
+                <option value="rkn">Base RKN</option>
+            </select>
+        </div>
+
+        <div class="upload-section" id="uploadSection">
+            <div style="font-size: 3em; margin-bottom: 15px;">📊</div>
+            <h3>Arraste o arquivo Excel aqui</h3>
+            <p>ou</p>
+            <input type="file" id="fileInput" style="display: none;" accept=".xlsx,.xls,.csv">
+            <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">Selecionar Arquivo</button>
+            <div id="fileInfo" class="file-info" style="display: none;"></div>
+        </div>
+
+        <div style="text-align: center;">
+            <button class="btn btn-primary" id="processBtn" onclick="processarBase()" disabled>Processar Base</button>
+            <button class="btn btn-success" id="downloadBtn" onclick="downloadBase()" style="display: none;">📥 Download</button>
+            <button class="btn btn-secondary" onclick="resetarSistema()">Nova Base</button>
+        </div>
+
+        <div class="stats" id="statsSection" style="display: none;">
+            <div class="stat-card"><h3 id="totalRecords">0</h3><p>Total</p></div>
+            <div class="stat-card"><h3 id="removedRecords">0</h3><p>Removidos</p></div>
+            <div class="stat-card"><h3 id="correctedRecords">0</h3><p>Corrigidos</p></div>
+        </div>
+
+        <div class="log-section" id="logSection" style="display: none;">
+            <h3>Log de Processamento</h3>
+            <div id="logContent"></div>
+        </div>
+    </div>
+
+    <div id="inconsistencyModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>⚠️ Inconsistências Detectadas</h2>
+                <p>Revise e corrija as sugestões de sexo dos atletas abaixo</p>
+            </div>
+            <div class="modal-body" id="inconsistencyList"></div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="cancelarCorrecoes()">✗ Cancelar</button>
+                <button class="btn btn-success" onclick="confirmarCorrecoes()">✓ Confirmar Correções</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://aqzahbgjmzqbsbkhyluw.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxemFoYmdqbXpxYnNia2h5bHV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMxNTE0MDQsImV4cCI6MjA3ODcyNzQwNH0.N3kNe5OXoPaSKWbP6ux1W9Y8-kxSxza4gipjnW62e0o';
+
+        const nomesMasculinos = ['JOAO', 'JOSE', 'ANTONIO', 'FRANCISCO', 'CARLOS', 'PAULO', 'PEDRO', 'LUCAS', 'LUIZ', 'MARCOS', 'LUIS', 'GABRIEL', 'RAFAEL', 'DANIEL', 'MARCELO', 'BRUNO', 'RODRIGO', 'FELIPE', 'GUILHERME', 'MATHEUS', 'GUSTAVO', 'ANDRE', 'FERNANDO', 'FABIO', 'LEONARDO', 'RICARDO', 'DIEGO', 'JORGE', 'EDUARDO', 'THIAGO', 'LEANDRO', 'JULIO', 'CESAR', 'ROBERTO', 'VINICIUS', 'MAURICIO', 'HENRIQUE', 'RENATO', 'DIEGO', 'SERGIO', 'ALEX', 'ALEXANDRE', 'ADRIANO', 'MARCIO', 'ANDERSON', 'WELLINGTON', 'RENAN', 'VITOR', 'CAIO', 'ERICK', 'ALAN', 'SAMUEL', 'ARTHUR', 'VICTOR', 'BERNARDO', 'MIGUEL', 'DAVI', 'ENZO', 'PIETRO', 'LORENZO', 'THEO', 'HEITOR', 'NICOLAS', 'BENICIO', 'ANTHONY', 'MANUEL', 'RYAN', 'GAEL', 'PIETRO', 'MARTIN', 'JOAQUIM', 'BENJAMIN', 'AUGUSTO', 'VICENTE', 'OTAVIO', 'MURILO', 'FELIPE', 'YURI', 'ISAAC', 'CALEB', 'SEBASTIAN', 'OLIVER', 'LORENZO', 'NOAH', 'LIAM', 'MATEO', 'THALES', 'RAUL', 'IAGO', 'BRYAN', 'CAUÃ', 'KAIQUE', 'ERICK', 'DYLAN', 'KAUA', 'IAN', 'KEVIN', 'LEVI', 'NATHAN', 'FELIPE', 'MATEUS', 'TIAGO', 'BRUNO', 'ANDERSON', 'JACKSON', 'JEFFERSON', 'WESLEY', 'WILLIAM', 'JONATHAN', 'JEFERSON', 'PATRICK', 'CRISTIANO', 'EMERSON', 'EVERTON', 'ROBSON', 'RONALDO', 'WILSON', 'EDSON', 'NELSON', 'MILTON', 'WALTER', 'SERGIO', 'ALBERTO', 'GERALDO', 'CLAUDIO', 'ADEMIR', 'ADAO', 'ABEL', 'ABRAAO', 'ADALBERTO', 'ADEMIR', 'ADERITO', 'ADILSON', 'ADMILSON', 'ADOLFO', 'ADRIANO', 'AGNALDO', 'AILTON', 'AIRTON', 'ALBERTO', 'ALCEU', 'ALCIDES', 'ALCINDO', 'ALDO', 'ALESSANDRO', 'ALEXSANDRO', 'ALFREDO', 'ALMIR', 'ALOISIO', 'ALVARO', 'ALVES', 'AMAURI', 'AMERICO', 'AMILTON', 'ANDERSON', 'ANDRE', 'ANGELO', 'ANESIO', 'ANSELMO', 'ANTENOR', 'ANTONINO', 'ANTONIO', 'APARECIDO', 'APARICIO', 'AQUILES', 'ARGEMIRO', 'ARISTIDES', 'ARLINDO', 'ARMANDO', 'ARNALDO', 'ARNOLDO', 'ARTUR', 'ATAIDE', 'ATHAYDE', 'AUGUSTO', 'AURELIO', 'AURIO', 'BALTAZAR', 'BATISTA', 'BENEDITO', 'BENICIO', 'BENJAMIN', 'BENITO', 'BENTO', 'BERNARDINO', 'BERNARDO', 'BERTOLDO', 'BOAVENTURA', 'BONIFACIO', 'BRANDAO', 'BRENO', 'BRUNO', 'CAETANO', 'CAIO', 'CAMILO', 'CANDIDO', 'CARLINHOS', 'CARLOS', 'CARMELO', 'CASEMIRO', 'CASSIANO', 'CASSIO', 'CATARINO', 'CECILIO', 'CELSO', 'CESAR', 'CICERO', 'CIRILO', 'CLAUDIO', 'CLEBER', 'CLEMENCIO', 'CLEMENTE', 'CLEMENTINO', 'CLEVERSON', 'CLODOALDO', 'CLOVIS', 'CONRADO', 'CONSTANTINO', 'CORNELIO', 'COSME', 'CRISTIANO', 'CRISTOVAO', 'DAMIAO', 'DANIEL', 'DANILO', 'DANTE', 'DARIO', 'DAVI', 'DAVID', 'DECIO', 'DEIVID', 'DEJALMA', 'DELMAR', 'DEMERVAL', 'DEMETRIO', 'DENIS', 'DEOCLECIO', 'DEODATO', 'DERLI', 'DERMEVAL', 'DEUSIMAR', 'DEYVID', 'DIEGO', 'DIEGO', 'DILSON', 'DIMAS', 'DINIS', 'DINIZ', 'DIOCLECIANO', 'DIOGENES', 'DIOGO', 'DIONISIO', 'DIVINO', 'DOMINGOS', 'DONATO', 'DONIZETE', 'DORIVAL', 'DOUGLAS', 'DUARTE', 'EDILSON', 'EDIMILSON', 'EDIR', 'EDISON', 'EDIVALDO', 'EDMILSON', 'EDMO', 'EDMUNDO', 'EDNALDO', 'EDSON', 'EDUARDO'];
+        const nomesFemininos = ['MARIA', 'ANA', 'FRANCISCA', 'ANTONIA', 'ADRIANA', 'JULIANA', 'MARCIA', 'FERNANDA', 'PATRICIA', 'ALINE', 'SANDRA', 'CAMILA', 'AMANDA', 'BRUNA', 'JESSICA', 'LETICIA', 'JULIA', 'LUCIANA', 'VANESSA', 'MARIANA', 'GABRIELA', 'CAROLINA', 'BEATRIZ', 'RAFAELA', 'AMANDA', 'LARISSA', 'DANIELA', 'TATIANE', 'RENATA', 'SIMONE', 'CLAUDIA', 'ANGELA', 'ROSANGELA', 'VERA', 'LUCIA', 'ROSA', 'LOURDES', 'APARECIDA', 'CONCEICAO', 'SOCORRO', 'ALICE', 'SOPHIA', 'HELENA', 'VALENTINA', 'LAURA', 'ISABELLA', 'MANUELA', 'LUIZA', 'HELOISA', 'LIVIA', 'GIOVANNA', 'MARIA', 'EMANUELLY', 'MARIA', 'VITORIA', 'LARA', 'MELISSA', 'NICOLE', 'MARIA', 'CLARA', 'CECILIA', 'ELOA', 'NINA', 'ALICIA', 'MIRELLA', 'BIANCA', 'MARIAH', 'MARIA', 'ISIS', 'LUANA', 'AGATHA', 'ANTONELLA', 'LAVINIA', 'LUNA', 'LORENA', 'YASMIN', 'ESTHER', 'NATALIA', 'STELLA', 'EDUARDA', 'ANA', 'LUIZA', 'ISABELLY', 'REBECA', 'PIETRA', 'ISADORA', 'ALLANA', 'MAYA', 'ANA', 'CLARA', 'SOPHIE', 'EMILLY', 'SARA', 'ELISA', 'CLARA', 'JOANA', 'MARINA', 'NOAH', 'AURORA', 'CATARINA', 'BARBARA', 'CARLA', 'CRISTINA', 'DEBORA', 'DENISE', 'ELAINE', 'ELIANA', 'FABIANA', 'FATIMA', 'GISELE', 'HELENA', 'INES', 'IARA', 'INGRID', 'ISABEL', 'IVONE', 'JANAINA', 'JOICE', 'JOYCE', 'KATIA', 'KARINA', 'KELLY', 'LAIS', 'LARISSA', 'LEILA', 'LILIAN', 'LUCIENE', 'LUISA', 'MADALENA', 'MAGDA', 'MARCELA', 'MARGARETH', 'MARTA', 'MICHELE', 'MIRIAM', 'MONICA', 'NATASHA', 'NEUZA', 'NILZA', 'PAOLA', 'PAULA', 'PRISCILA', 'RAQUEL', 'REGINA', 'RITA', 'ROBERTA', 'ROSANA', 'ROSELI', 'SABRINA', 'SANDRA', 'SARA', 'SILVIA', 'SONIA', 'SUELI', 'SUELY', 'SUZANA', 'TAIS', 'TAMIRES', 'TANIA', 'TATI ANA', 'TEREZA', 'THAIS', 'VALERIA', 'VANIA', 'VERA', 'VERONICA', 'VIVIAN', 'VIVIANE', 'WANDA', 'ZELIA', 'HELEN', 'ELLEN', 'ELAINE', 'HELLEN', 'HELEN', 'HELOISA', 'HELOISE', 'KELLY', 'KEILA', 'KEYLA', 'KEYLLA', 'HELEN', 'JAQUELINE', 'JACKELINE', 'JACQUELINE', 'MICHELLE', 'MICHELE', 'MICHEL', 'RAQUEL', 'RACHEL', 'DEBORAH', 'SARA', 'SARAH', 'REBECA', 'REBECCA', 'CAROL', 'CAROLINE', 'KAROLINE', 'CARINE', 'KARINE', 'CARLA', 'KARLA', 'CRISTIANE', 'CRISTINA', 'KRIST IANE', 'KRISTINA', 'ANDREA', 'ANDREIA', 'ANDRESSA', 'ANDREZA', 'ANA', 'ANNA', 'ANNE', 'ANY', 'TATIANA', 'TATIANE', 'TATI', 'THAIS', 'TAYNARA', 'TAINARA', 'DAIANE', 'DIANE', 'DAYANE', 'DAYAN E', 'ELIANE', 'ELIANA', 'LIANE', 'LIANA', 'ROSANE', 'ROSANA', 'ROZANE', 'SUSANA', 'SUZANA', 'SUSANNE', 'SOLANGE', 'JOANA', 'JOANE', 'SILVANA', 'SILVANIA', 'TELMA', 'THELMA', 'VILMA', 'WILMA', 'IARA', 'YARA', 'IONA', 'IONE', 'IVANA', 'IVONE', 'CELIA', 'SHEILA', 'SHEYLA', 'ESTELA', 'ESTELLA', 'ESTRELA', 'GILDA', 'HILDA', 'APARECIDA', 'CIDINHA', 'CONCEICAO', 'FATIMA', 'GORETTI', 'GRAZIELA', 'GRAZIELLA', 'GRAZIELE', 'SOCORRO', 'AUXILIADORA', 'PERPETUA', 'GLORIA', 'MARLENE', 'MARLI', 'MARILIA', 'MARY', 'MARI', 'MARILENE', 'MARILENA', 'MARLUCE', 'MARLY', 'MEIRE', 'MARA', 'MAURA', 'MAYARA', 'MAIARA', 'NAIR', 'NARA', 'NAYLA', 'NILCE', 'NORMA', 'NOEMI', 'ODETE'];
+
+        let supabase = null;
+        let supabaseConnected = false;
+        let dadosOriginais = null;
+        let dadosProcessados = null;
+        let nomeArquivo = '';
+        let inconsistencias = [];
+        let stats = { total: 0, removed: 0, corrected: 0 };
+        let cacheCorrecoes = {}; // Cache local de todas as correções
+
+        // Inicializar
+        window.onload = function() {
+            inicializarSupabase();
+            setupEventListeners();
+        };
+
+        function inicializarSupabase() {
+            try {
+                if (SUPABASE_URL === 'COLE_SUA_URL_AQUI' || SUPABASE_KEY === 'COLE_SUA_KEY_AQUI') {
+                    updateConnectionStatus('disconnected', 'Configure as credenciais do Supabase');
+                    addLog('⚠️ Sistema em modo offline (sem aprendizado)', 'warning');
+                    return;
+                }
+                supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+                testSupabaseConnection();
+            } catch (error) {
+                updateConnectionStatus('disconnected', 'Erro ao conectar');
+                addLog('❌ Erro na inicialização do Supabase', 'error');
+            }
+        }
+
+        async function testSupabaseConnection() {
+            try {
+                const { data, error } = await supabase.from('correcoes_nomes').select('count').limit(1);
+                if (error) throw error;
+                supabaseConnected = true;
+                updateConnectionStatus('connected', 'Conectado - Aprendizado ativo 🎓');
+                addLog('✓ Banco de dados conectado com sucesso', 'success');
+
+                // Carregar TODAS as correções de uma vez (OTIMIZAÇÃO!)
+                await carregarTodasCorrecoes();
+            } catch (error) {
+                supabaseConnected = false;
+                updateConnectionStatus('disconnected', 'Modo offline - Usando banco local');
+                addLog('⚠️ Funcionando em modo offline', 'warning');
+            }
+        }
+
+        // NOVA FUNÇÃO: Carregar todas as correções de uma vez
+        async function carregarTodasCorrecoes() {
+            if (!supabaseConnected) return;
+
+            try {
+                addLog('📚 Carregando correções aprendidas...', 'info');
+                const { data, error } = await supabase
+                    .from('correcoes_nomes')
+                    .select('nome, sexo_corrigido');
+
+                if (error) throw error;
+
+                // Criar cache em memória
+                cacheCorrecoes = {};
+                if (data) {
+                    data.forEach(item => {
+                        cacheCorrecoes[item.nome] = item.sexo_corrigido;
+                    });
+                    addLog(`✓ ${data.length} correções carregadas em cache`, 'success');
+                }
+            } catch (error) {
+                console.error('Erro ao carregar correções:', error);
+                addLog('⚠️ Erro ao carregar cache de correções', 'warning');
+            }
+        }
+
+        function updateConnectionStatus(status, message) {
+            const el = document.getElementById('connectionStatus');
+            el.className = `connection-status ${status}`;
+            const icons = { connected: '✓', disconnected: '✗', checking: '⏳' };
+            el.textContent = `${icons[status]} ${message}`;
+        }
+
+        async function buscarCorrecaoNome(nome) {
+            if (!supabaseConnected || !nome) return null;
+            try {
+                const { data, error } = await supabase
+                    .from('correcoes_nomes')
+                    .select('sexo_corrigido')
+                    .eq('nome', nome.toUpperCase())
+                    .single();
+                return error ? null : (data?.sexo_corrigido || null);
+            } catch (error) {
+                return null;
+            }
+        }
+
+        async function salvarCorrecao(nome, sexoCorrigido) {
+            if (!supabaseConnected || !nome || !sexoCorrigido) return false;
+            try {
+                const nomeUpper = nome.toUpperCase();
+                const { data: existing } = await supabase
+                    .from('correcoes_nomes')
+                    .select('id, quantidade_correcoes')
+                    .eq('nome', nomeUpper)
+                    .single();
+
+                if (existing) {
+                    await supabase.from('correcoes_nomes').update({
+                        sexo_corrigido: sexoCorrigido,
+                        quantidade_correcoes: existing.quantidade_correcoes + 1
+                    }).eq('id', existing.id);
+                    addLog(`📝 Correção atualizada: ${nome} → ${sexoCorrigido}`, 'info');
+                } else {
+                    await supabase.from('correcoes_nomes').insert([{
+                        nome: nomeUpper,
+                        sexo_corrigido: sexoCorrigido
+                    }]);
+                    addLog(`✨ Nova correção aprendida: ${nome} → ${sexoCorrigido}`, 'success');
+                }
+                return true;
+            } catch (error) {
+                addLog(`❌ Erro ao salvar correção de ${nome}`, 'error');
+                return false;
+            }
+        }
+
+        function detectarSexoPorNome(nome) {
+            if (!nome) return { sexo: '', origem: 'desconhecido' };
+            const primeiroNome = nome.trim().split(' ')[0].toUpperCase();
+
+            // PRIORIDADE 1: Cache Supabase (aprendizado) - SUPER RÁPIDO!
+            if (cacheCorrecoes[primeiroNome]) {
+                return { sexo: cacheCorrecoes[primeiroNome], origem: 'aprendizado' };
+            }
+
+            // PRIORIDADE 2: Banco local
+            if (nomesMasculinos.includes(primeiroNome)) {
+                return { sexo: 'M', origem: 'banco_local' };
+            }
+            if (nomesFemininos.includes(primeiroNome)) {
+                return { sexo: 'F', origem: 'banco_local' };
+            }
+
+            return { sexo: '', origem: 'desconhecido' };
+        }
+
+        function setupEventListeners() {
+            const fileInput = document.getElementById('fileInput');
+            const uploadSection = document.getElementById('uploadSection');
+            const baseTypeSelect = document.getElementById('baseType');
+
+            // Mudar tema quando trocar tipo de base
+            baseTypeSelect.addEventListener('change', function() {
+                const baseType = this.value;
+                document.body.className = baseType === 'norte' ? 'theme-norte' : 'theme-rkn';
+            });
+
+            fileInput.addEventListener('change', handleFileSelect);
+
+            uploadSection.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadSection.classList.add('dragover');
+            });
+
+            uploadSection.addEventListener('dragleave', () => {
+                uploadSection.classList.remove('dragover');
+            });
+
+            uploadSection.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadSection.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    fileInput.files = files;
+                    handleFileSelect({ target: fileInput });
+                }
+            });
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            nomeArquivo = file.name;
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    dadosOriginais = XLSX.utils.sheet_to_json(firstSheet, { raw: false });
+
+                    document.getElementById('fileInfo').style.display = 'block';
+                    document.getElementById('fileInfo').innerHTML = `
+                        <strong>Arquivo:</strong> ${file.name}<br>
+                        <strong>Linhas:</strong> ${dadosOriginais.length}
+                    `;
+                    document.getElementById('processBtn').disabled = false;
+                    addLog(`✓ Arquivo carregado: ${file.name} (${dadosOriginais.length} registros)`, 'success');
+                } catch (error) {
+                    addLog('❌ Erro ao ler arquivo', 'error');
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        function processarBase() {
+            const baseType = document.getElementById('baseType').value;
+            document.getElementById('logSection').style.display = 'block';
+            document.getElementById('logContent').innerHTML = '';
+
+            addLog(`🚀 Iniciando processamento da Base ${baseType === 'norte' ? 'Norte' : 'RKN'}...`, 'info');
+
+            if (baseType === 'norte') {
+                processarBaseNorte();
+            } else {
+                processarBaseRKN();
+            }
+        }
+
+        function processarBaseNorte() {
+            const camposNorte = ['Nome Evento', 'Nome', 'Nº Peito', 'Sexo', 'Data Nascimento', 'Pelotão', 'Modalidade', 'Categoria', 'CPF', 'Telefone', 'Celular', 'Email', 'Retirado'];
+            dadosProcessados = [];
+            stats = { total: 0, removed: 0, corrected: 0 };
+            inconsistencias = [];
+
+            addLog('⚡ Processamento otimizado iniciado...', 'info');
+
+            for (const row of dadosOriginais) {
+                const peito = row['Nº Peito'] || row['Numero'] || row['Número'] || row['No Peito'] || row['N Peito'];
+
+                if (!peito || peito.toString().trim() === '') {
+                    stats.removed++;
+                    continue;
+                }
+
+                const registro = {};
+                for (const campo of camposNorte) {
+                    let valor = row[campo] || '';
+
+                    // Padronizar NOME em MAIÚSCULAS + REMOVER ACENTOS
+                    if (campo === 'Nome' && valor) {
+                        valor = String(valor).toUpperCase().trim();
+                        valor = removerAcentos(valor);
+                    }
+
+                    // Padronizar MODALIDADE
+                    if (campo === 'Modalidade' && valor) {
+                        valor = padronizarModalidade(valor);
+                    }
+
+                    // Converter DATA do Excel
+                    if (campo === 'Data Nascimento' && valor) {
+                        valor = converterDataExcel(valor);
+                    }
+
+                    // Limpar TELEFONE e CELULAR (remover caracteres especiais)
+                    if ((campo === 'Telefone' || campo === 'Celular') && valor) {
+                        valor = limparTelefone(valor);
+                    }
+
+                    registro[campo] = valor;
+                }
+
+                registro['Nome'] = registro['Nome'] || 'SEM CADASTRO';
+                registro['Nº Peito'] = peito;
+
+                if (registro['Sexo']) {
+                    registro['Sexo'] = normalizarSexo(registro['Sexo']);
+                }
+
+                const deteccao = detectarSexoPorNome(registro['Nome']);
+                if (deteccao.sexo && registro['Sexo'] !== deteccao.sexo) {
+                    inconsistencias.push({
+                        index: dadosProcessados.length,
+                        nome: registro['Nome'],
+                        peito: registro['Nº Peito'],
+                        sexoAtual: registro['Sexo'] || 'Não informado',
+                        sexoSugerido: deteccao.sexo,
+                        origem: deteccao.origem
+                    });
+                }
+
+                dadosProcessados.push(registro);
+            }
+
+            // ORDENAR por número do peito (ordem numérica)
+            dadosProcessados.sort((a, b) => {
+                const peitoA = parseInt(a['Nº Peito']) || 0;
+                const peitoB = parseInt(b['Nº Peito']) || 0;
+                return peitoA - peitoB;
+            });
+
+            stats.total = dadosProcessados.length;
+            addLog(`✓ Processados ${stats.total} registros em alta velocidade!`, 'success');
+            addLog(`📊 Removidos: ${stats.removed} | Inconsistências: ${inconsistencias.length}`, 'info');
+
+            if (inconsistencias.length > 0) {
+                addLog(`⚠️ ${inconsistencias.length} inconsistências detectadas`, 'warning');
+                mostrarModalInconsistencias();
+            } else {
+                finalizarProcessamento();
+            }
+        }
+
+        function processarBaseRKN() {
+            const camposRKN = ['Número', 'Nome', 'Sexo', 'Data Nascimento', 'Documento', 'Telefone', 'Email', 'Nacionalidade', 'Categoria', 'Modalidade', 'Equipe', 'Pelotão', 'Grupo'];
+            dadosProcessados = [];
+            stats = { total: 0, removed: 0, corrected: 0 };
+            inconsistencias = [];
+
+            addLog('⚡ Processamento otimizado iniciado...', 'info');
+
+            for (const row of dadosOriginais) {
+                const peito = row['Número'] || row['Numero'] || row['Nº Peito'] || row['No'] || row['N'];
+
+                if (!peito || peito.toString().trim() === '') {
+                    stats.removed++;
+                    continue;
+                }
+
+                const registro = {};
+                for (const campo of camposRKN) {
+                    let valor = row[campo] || '';
+
+                    // Padronizar NOME em MAIÚSCULAS + REMOVER ACENTOS
+                    if (campo === 'Nome' && valor) {
+                        valor = String(valor).toUpperCase().trim();
+                        valor = removerAcentos(valor);
+                    }
+
+                    // Padronizar MODALIDADE
+                    if (campo === 'Modalidade' && valor) {
+                        valor = padronizarModalidade(valor);
+                    }
+
+                    // Converter DATA do Excel
+                    if (campo === 'Data Nascimento' && valor) {
+                        valor = converterDataExcel(valor);
+                    }
+
+                    // Limpar TELEFONE (remover caracteres especiais)
+                    if (campo === 'Telefone' && valor) {
+                        valor = limparTelefone(valor);
+                    }
+
+                    registro[campo] = valor;
+                }
+
+                registro['Nome'] = registro['Nome'] || 'SEM CADASTRO';
+                registro['Número'] = peito;
+
+                if (registro['Sexo']) {
+                    registro['Sexo'] = normalizarSexo(registro['Sexo']);
+                }
+
+                const deteccao = detectarSexoPorNome(registro['Nome']);
+                if (deteccao.sexo && registro['Sexo'] !== deteccao.sexo) {
+                    inconsistencias.push({
+                        index: dadosProcessados.length,
+                        nome: registro['Nome'],
+                        peito: registro['Número'],
+                        sexoAtual: registro['Sexo'] || 'Não informado',
+                        sexoSugerido: deteccao.sexo,
+                        origem: deteccao.origem
+                    });
+                }
+
+                dadosProcessados.push(registro);
+            }
+
+            // ORDENAR por número do peito (ordem numérica)
+            dadosProcessados.sort((a, b) => {
+                const peitoA = parseInt(a['Número']) || 0;
+                const peitoB = parseInt(b['Número']) || 0;
+                return peitoA - peitoB;
+            });
+
+            stats.total = dadosProcessados.length;
+            addLog(`✓ Processados ${stats.total} registros em alta velocidade!`, 'success');
+            addLog(`📊 Removidos: ${stats.removed} | Inconsistências: ${inconsistencias.length}`, 'info');
+
+            if (inconsistencias.length > 0) {
+                addLog(`⚠️ ${inconsistencias.length} inconsistências detectadas`, 'warning');
+                mostrarModalInconsistencias();
+            } else {
+                finalizarProcessamento();
+            }
+        }
+
+        function removerAcentos(texto) {
+            if (!texto) return texto;
+            return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        }
+
+        function limparTelefone(telefone) {
+            if (!telefone) return '';
+            return String(telefone).replace(/[\(\)\-\s\.]/g, '');
+        }
+
+        function normalizarSexo(sexo) {
+            if (!sexo) return '';
+            const s = sexo.toString().toUpperCase().trim();
+            if (s.startsWith('M') || s === 'MASCULINO') return 'M';
+            if (s.startsWith('F') || s === 'FEMININO') return 'F';
+            return s;
+        }
+
+        function padronizarModalidade(modalidade) {
+            if (!modalidade) return modalidade;
+
+            const modal = String(modalidade).toUpperCase().trim();
+
+            // Remover palavras como "DISTANCIA", "CORRIDA", etc e manter apenas número + K
+            // Exemplos: "5Km" -> "5K", "7,5Km" -> "7,5K", "Distancia 10Km" -> "10K"
+
+            // Extrair o número (inteiro ou decimal com vírgula) seguido de K, KM ou metros
+            const match = modal.match(/(\d+(?:[,\.]\d+)?)\s*(K|KM|METROS|M(?!\w))/i);
+
+            if (match) {
+                let numero = match[1];
+
+                // Normalizar vírgula e ponto decimal
+                numero = numero.replace('.', ',');
+
+                // Converter metros em K se necessário
+                if (match[2].toUpperCase() === 'METROS' || (match[2].toUpperCase() === 'M' && !modal.includes('KM'))) {
+                    const km = parseFloat(numero.replace(',', '.')) / 1000;
+                    const kmFormatado = String(km).replace('.', ',');
+                    return kmFormatado + 'K';
+                }
+
+                // Retornar no formato padrão: número + K
+                return numero + 'K';
+            }
+
+            // Se não encontrar padrão, retornar o valor original em maiúsculas
+            return modal;
+        }
+
+        function converterDataExcel(valor) {
+            if (!valor) return '';
+
+            // Se já é uma string de data válida (DD/MM/YYYY), retornar como está
+            if (typeof valor === 'string' && /^\d{2}\/\d{2}\/\d{4}$/.test(valor.trim())) {
+                return valor.trim();
+            }
+
+            // Se é número serial do Excel (ex: 44927)
+            if (typeof valor === 'number' && valor > 1000) {
+                const dataExcel = new Date((valor - 25569) * 86400 * 1000);
+                const dia = String(dataExcel.getDate()).padStart(2, '0');
+                const mes = String(dataExcel.getMonth() + 1).padStart(2, '0');
+                const ano = dataExcel.getFullYear();
+                return `${dia}/${mes}/${ano}`;
+            }
+
+            // Se é string em outros formatos, tentar converter
+            if (typeof valor === 'string') {
+                const valorStr = valor.trim();
+
+                // Tentar parsear formatos variados: D/M/YY, DD/MM/YY, M/D/YYYY, etc
+                // Regex para capturar dia, mês e ano em diversos formatos
+                const match = valorStr.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+
+                if (match) {
+                    let dia = match[1].padStart(2, '0');
+                    let mes = match[2].padStart(2, '0');
+                    let ano = match[3];
+
+                    // Converter ano de 2 dígitos para 4 dígitos
+                    if (ano.length === 2) {
+                        const anoNum = parseInt(ano);
+                        // Se ano >= 50, assumir 19XX, senão 20XX
+                        ano = anoNum >= 50 ? '19' + ano : '20' + ano;
+                    }
+
+                    return `${dia}/${mes}/${ano}`;
+                }
+            }
+
+            return String(valor);
+        }
+
+        function mostrarModalInconsistencias() {
+            const modal = document.getElementById('inconsistencyModal');
+            const list = document.getElementById('inconsistencyList');
+            list.innerHTML = '';
+
+            inconsistencias.forEach((item, idx) => {
+                // Pré-selecionar o sexo sugerido
+                item.sexoEscolhido = item.sexoSugerido;
+
+                const badge = item.origem === 'aprendizado' ? '<span class="learning-badge">🎓 APRENDIDO</span>' : '';
+                const classeM = item.sexoSugerido === 'M' ? 'selected-M' : '';
+                const classeF = item.sexoSugerido === 'F' ? 'selected-F' : '';
+
+                list.innerHTML += `
+                    <div class="inconsistency-item">
+                        <div class="name-display">
+                            <strong>${item.nome}</strong>
+                            <span class="peito-badge">Peito: ${item.peito}</span>
+                            ${badge}
+                        </div>
+                        <div class="sex-info">
+                            <div class="sex-info-item">
+                                <span class="sex-info-label">Sexo Atual:</span>
+                                <span class="sex-info-value ${item.sexoAtual === 'M' ? 'male' : 'female'}">${item.sexoAtual === 'M' ? '♂ Masculino' : '♀ Feminino'}</span>
+                            </div>
+                            <div class="sex-info-arrow">→</div>
+                            <div class="sex-info-item">
+                                <span class="sex-info-label">Sugestão:</span>
+                                <span class="sex-info-value ${item.sexoSugerido === 'M' ? 'male' : 'female'}">${item.sexoSugerido === 'M' ? '♂ Masculino' : '♀ Feminino'}</span>
+                            </div>
+                        </div>
+                        <div class="sex-selector">
+                            <button class="sex-btn ${classeM}" onclick="selecionarSexo(${idx}, 'M')" id="btn-${idx}-M">
+                                ♂ Masculino
+                            </button>
+                            <button class="sex-btn ${classeF}" onclick="selecionarSexo(${idx}, 'F')" id="btn-${idx}-F">
+                                ♀ Feminino
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            modal.style.display = 'block';
+        }
+
+        function selecionarSexo(idx, sexo) {
+            inconsistencias[idx].sexoEscolhido = sexo;
+            document.querySelectorAll(`#btn-${idx}-M, #btn-${idx}-F`).forEach(btn => {
+                btn.classList.remove('selected-M', 'selected-F');
+            });
+            document.getElementById(`btn-${idx}-${sexo}`).classList.add(`selected-${sexo}`);
+        }
+
+        async function confirmarCorrecoes() {
+            for (const item of inconsistencias) {
+                if (item.sexoEscolhido) {
+                    const baseType = document.getElementById('baseType').value;
+                    const campoSexo = 'Sexo';
+                    dadosProcessados[item.index][campoSexo] = item.sexoEscolhido;
+                    stats.corrected++;
+
+                    const primeiroNome = item.nome.trim().split(' ')[0];
+                    await salvarCorrecao(primeiroNome, item.sexoEscolhido);
+                }
+            }
+
+            document.getElementById('inconsistencyModal').style.display = 'none';
+            addLog(`✓ ${stats.corrected} correções aplicadas`, 'success');
+            finalizarProcessamento();
+        }
+
+        function cancelarCorrecoes() {
+            document.getElementById('inconsistencyModal').style.display = 'none';
+            finalizarProcessamento();
+        }
+
+        function finalizarProcessamento() {
+            document.getElementById('statsSection').style.display = 'grid';
+            document.getElementById('totalRecords').textContent = stats.total;
+            document.getElementById('removedRecords').textContent = stats.removed;
+            document.getElementById('correctedRecords').textContent = stats.corrected;
+            document.getElementById('downloadBtn').style.display = 'inline-block';
+            addLog('✓ Processamento concluído com sucesso!', 'success');
+        }
+
+        async function downloadBase() {
+            const workbook = new ExcelJS.Workbook();
+            const worksheet = workbook.addWorksheet('Base Padronizada');
+
+            if (dadosProcessados.length > 0) {
+                const baseType = document.getElementById('baseType').value;
+                const colunas = Object.keys(dadosProcessados[0]);
+                worksheet.columns = colunas.map(col => ({ header: col, key: col, width: 15 }));
+
+                worksheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+                worksheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF667eea' } };
+                worksheet.getRow(1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+                // Identificar colunas especiais
+                const colunaDtNascimento = 'Data Nascimento';
+                const colunaPeito = baseType === 'rkn' ? 'Número' : 'Nº Peito';
+
+                const colunaDataIndex = colunas.indexOf(colunaDtNascimento);
+                const colunaPeitoIndex = colunas.indexOf(colunaPeito);
+
+                dadosProcessados.forEach(row => {
+                    worksheet.addRow(row);
+                });
+
+                // Formatar coluna de Data Nascimento como TEXTO para garantir dd/mm/aaaa
+                if (colunaDataIndex >= 0) {
+                    worksheet.getColumn(colunaDataIndex + 1).eachCell((cell, rowNumber) => {
+                        if (rowNumber > 1 && cell.value) { // Pular o cabeçalho
+                            // Forçar como texto para manter o formato dd/mm/aaaa
+                            cell.value = String(cell.value);
+                            cell.numFmt = '@'; // @ significa formato de texto no Excel
+                        }
+                    });
+                }
+
+                // Formatar coluna de Número/Peito como NÚMERO inteiro
+                if (colunaPeitoIndex >= 0) {
+                    worksheet.getColumn(colunaPeitoIndex + 1).eachCell((cell, rowNumber) => {
+                        if (rowNumber > 1 && cell.value) { // Pular o cabeçalho
+                            // Converter para número inteiro
+                            const valorNumerico = parseInt(cell.value);
+                            if (!isNaN(valorNumerico)) {
+                                cell.value = valorNumerico;
+                                cell.numFmt = '0'; // Formato número inteiro
+                            }
+                        }
+                    });
+                }
+
+                worksheet.eachRow((row, rowNumber) => {
+                    row.eachCell((cell) => {
+                        cell.border = {
+                            top: { style: 'thin' },
+                            left: { style: 'thin' },
+                            bottom: { style: 'thin' },
+                            right: { style: 'thin' }
+                        };
+                    });
+                });
+            }
+
+            const buffer = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const nomeArquivoSaida = nomeArquivo.replace(/\.xlsx?$/i, '') + '_padronizado.xlsx';
+            saveAs(blob, nomeArquivoSaida);
+            addLog(`✓ Arquivo baixado: ${nomeArquivoSaida}`, 'success');
+        }
+
+        function resetarSistema() {
+            dadosOriginais = null;
+            dadosProcessados = null;
+            nomeArquivo = '';
+            inconsistencias = [];
+            document.getElementById('fileInput').value = '';
+            document.getElementById('fileInfo').style.display = 'none';
+            document.getElementById('processBtn').disabled = true;
+            document.getElementById('downloadBtn').style.display = 'none';
+            document.getElementById('statsSection').style.display = 'none';
+            document.getElementById('logSection').style.display = 'none';
+            document.getElementById('inconsistencyModal').style.display = 'none';
+            addLog('Sistema resetado', 'info');
+        }
+
+        function addLog(message, type = 'info') {
+            const logContent = document.getElementById('logContent');
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logContent.appendChild(entry);
+            logContent.scrollTop = logContent.scrollHeight;
+        }
+    </script>
+</body>
+</html>
